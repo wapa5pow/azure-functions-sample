@@ -1,0 +1,38 @@
+{
+  "version": "2.0",
+  "logging": {
+    "logLevel": {
+      "default": "Information",
+      "Host.Results": "Information",
+      "Function": "Information",
+      "Host.Aggregator": "Information"
+    },
+    "applicationInsights": {
+      "samplingSettings": {
+        "isEnabled": true,
+        "excludedTypes": "Request"
+      }
+    }
+  },
+  "extensions": {
+    "http": {
+      "cors": {
+        "allowedOrigins": [
+          "https://portal.azure.com",
+          "https://ms.portal.azure.com",
+          "https://functions.azure.com",
+          "https://functions-staging.azure.com",
+          "https://functions-next.azure.com"
+        ],
+        "supportCredentials": true
+      }
+    },
+    "serviceBus": {
+        "maxConcurrentCalls": 1
+    }
+  },
+  "extensionBundle": {
+    "id": "Microsoft.Azure.Functions.ExtensionBundle",
+    "version": "[4.*, 5.0.0)"
+  }
+}

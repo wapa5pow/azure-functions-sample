@@ -1,0 +1,30 @@
+GET http://localhost:7071/api/httpget HTTP/1.1
+
+###
+
+GET http://localhost:7071/api/httpget?name=World HTTP/1.1
+
+###
+
+POST http://localhost:7071/api/httppost HTTP/1.1
+content-type: application/json
+
+{
+    "name": "Awesome Developer",
+    "age": 25
+}
+
+###
+
+# Synapse Pipeline テスト
+POST http://localhost:7071/api/synapse_pipeline HTTP/1.1
+content-type: application/json
+
+{
+    "pipelineName": "SamplePipeline",
+    "data": [
+        {"id": 1, "value": 100},
+        {"id": 2, "value": 200},
+        {"id": 3, "value": 300}
+    ]
+}
