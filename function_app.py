@@ -1,88 +1,29 @@
 import json
 import logging
+import sys
 import traceback
-from datetime import datetime
 
 import azure.functions as func
+from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
 
-@app.route(route="httpget", methods=["GET"])
-def http_get(req: func.HttpRequest) -> func.HttpResponse:
-    name = req.params.get("name", "World")
+# Configure logging to stdout
 
-    logging.info(f"Processing GET request. Name: {name}")
-
-    return func.HttpResponse(f"Hello, {name}!")
-
-@app.route(route="httppost", methods=["POST"])
-def http_post(req: func.HttpRequest) -> func.HttpResponse:
-    try:
-        req_body = req.get_json()
-        name = req_body.get('name')
-        age = req_body.get('age')
-        
-        logging.info(f"Processing POST request. Name: {name}")
-
-        if name and isinstance(name, str) and age and isinstance(age, int):
-            return func.HttpResponse(f"Hello, {name}! You are {age} years old!")
-        else:
-            return func.HttpResponse(
-                "Please provide both 'name' and 'age' in the request body.",
-                status_code=400
-            )
-    except ValueError:
-        return func.HttpResponse(
-            "Invalid JSON in request body",
-            status_code=400
-        )
-
-@app.route(route="synapse_pipeline", methods=["POST"])
-def synapse_pipeline(req: func.HttpRequest) -> func.HttpResponse:
-    try:
-        req_body = req.get_json()
-        
-        # Process data from Synapse Pipeline
-        pipeline_name = req_body.get('pipelineName')
-        data = req_body.get('data')
-        
-        logging.info(f"Synapse Pipeline: {pipeline_name} - Processing data")
-        
-        # Simple data processing example
-        result = {
-            "status": "success",
-            "pipelineName": pipeline_name,
-            "processedRecords": len(data) if data else 0,
-            "timestamp": datetime.now().isoformat()
-        }
-        
-        return func.HttpResponse(
-            json.dumps(result),
-            status_code=200,
-            mimetype="application/json"
-        )
-        
-    except Exception as e:
-        # Get full traceback with line numbers
-        tb_str = traceback.format_exc()
-        error_msg = f"Error: {str(e)}\nTraceback:\n{tb_str}"
-        
-        # Log error with full traceback
-        print(error_msg)
-        print(f"ERROR OCCURRED:\n{error_msg}")
-        
-        return func.HttpResponse(
-            json.dumps({"status": "error", "message": str(e), "traceback": tb_str}),
-            status_code=500,
-            mimetype="application/json"
-        )
+# Clear existing handlers and configure fresh
+logging.getLogger().handlers = []
+logging.basicConfig(
+    level=logging.INFO,
+    handlers=[
+        logging.StreamHandler(sys.stdout)  # Explicitly output to stdout
+    ]
+)
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 @app.route(route="zuper_combine_us_ccx_files", methods=["POST"])
 def zuper_combine_us_ccx_files(req: func.HttpRequest) -> func.HttpResponse:
-    # Configure logging
-    logging.basicConfig(level=logging.INFO)
-    logger = logging.getLogger(__name__)
     
     try:
         logger.info("=== Starting zuper_combine_us_ccx_files function ===")
@@ -97,22 +38,23 @@ def zuper_combine_us_ccx_files(req: func.HttpRequest) -> func.HttpResponse:
         storage_account = "kiddletonlake" + environment
         sunday_date_compact = sunday_date.replace("-", "")
 
-        print(sunday_date)
-        print(sunday_date_compact)
-        print(environment)
-        print(storage_account)
+        logger.info(sunday_date)
+        logger.info(sunday_date_compact)
+        logger.info(environment)
+        logger.info(storage_account)
 
         # set variables
         filename = f"ZuperUSA{sunday_date_compact}.txt"
 
         # Try Managed Identity or other credentials
         try:
-            from azure.identity import DefaultAzureCredential
             logging.info("Using DefaultAzureCredential for authentication")
-            account_url = f"https://{storage_account}.blob.core.windows.net"
-            blob_service_client = BlobServiceClient(account_url, credential=DefaultAzureCredential())
+            lake_url = f"https://{storage_account}.blob.core.windows.net"
+            lake_client = BlobServiceClient(lake_url, credential=DefaultAzureCredential())
+            zuper_url = "https://zupersnow.blob.core.windows.net"
+            zuper_client = BlobServiceClient(zuper_url, credential=DefaultAzureCredential())
         except Exception as auth_error:
-            print(f"Authentication failed: {str(auth_error)}")
+            logger.info(f"Authentication failed: {str(auth_error)}")
             return func.HttpResponse(
                 json.dumps({
                     "status": "error", 
@@ -131,34 +73,15 @@ def zuper_combine_us_ccx_files(req: func.HttpRequest) -> func.HttpResponse:
         file2_blob_path = f"zuperccx/P1AG/USA4/{filename}"
         file3_blob_path = f"zuperccx/P1AG/USA5/{filename}"
         output_blob_path = f"zuperccx/P1AG/USA/{filename}"
+        logger.info(file1_blob_path)
+        logger.info(file2_blob_path)
+        logger.info(file3_blob_path)
+        logger.info(output_blob_path)
         
-        # Read files with detailed debugging
-        print(f"Container: {raw_container}")
-        print(f"File1 path: {file1_blob_path}")
-        print(f"File2 path: {file2_blob_path}")
-        print(f"File3 path: {file3_blob_path}")
-        print(f"Storage account URL: https://{storage_account}.blob.core.windows.net")
-        
-        raw_container_client = blob_service_client.get_container_client(raw_container)
-        
-        # List blobs in container to verify paths
-        print(f"\nListing blobs in container '{raw_container}':")
-        try:
-            blobs = raw_container_client.list_blobs(name_starts_with="zuperccx/P1AG/")
-            blob_count = 0
-            for blob in blobs:
-                blob_count += 1
-                print(f"  - {blob.name}")
-                if blob_count >= 10:  # Limit output
-                    print("  ... (more blobs exist)")
-                    break
-            if blob_count == 0:
-                print(f"  No blobs found with prefix 'zuperccx/P1AG/'")
-        except Exception as list_error:
-            print(f"  Error listing blobs: {list_error}")
+        # Read files
+        raw_container_client = lake_client.get_container_client(raw_container)
         
         file1_blob = raw_container_client.get_blob_client(file1_blob_path)
-        print(f"\nAttempting to download: {file1_blob_path}")
         file1_content = file1_blob.download_blob().readall().decode('utf-8').splitlines()
         
         file2_blob = raw_container_client.get_blob_client(file2_blob_path)
@@ -178,9 +101,16 @@ def zuper_combine_us_ccx_files(req: func.HttpRequest) -> func.HttpResponse:
         merged_text = "\n".join(merged_content)
         
         # Upload merged file
-        mart_container_client = blob_service_client.get_container_client(mart_container)
+        mart_container_client = lake_client.get_container_client(mart_container)
         output_blob = mart_container_client.get_blob_client(output_blob_path)
-        output_blob.upload_blob(merged_text, overwrite=True)
+        output_blob.upload_blob(merged_text, overwrite=True, blob_type="BlockBlob")
+
+        # copy to zuper
+        zuper_container_client = zuper_client.get_container_client("zuperccx")
+        # FIXME: change to USA in production
+        zuper_output_blob_path = f"P1AG/USADEV/{filename}"  # Path without container name
+        zuper_output_blob = zuper_container_client.get_blob_client(zuper_output_blob_path)
+        zuper_output_blob.upload_blob(merged_text, overwrite=True)
 
         # Simple data processing example
         result = {
@@ -199,7 +129,7 @@ def zuper_combine_us_ccx_files(req: func.HttpRequest) -> func.HttpResponse:
         error_msg = f"Error: {str(e)}\nTraceback:\n{tb_str}"
         
         # Log error with full traceback
-        print(f"ERROR OCCURRED:\n{error_msg}")
+        logger.info(f"ERROR OCCURRED:\n{error_msg}")
         
         return func.HttpResponse(
             json.dumps({"status": "error", "message": str(e), "traceback": tb_str}),
