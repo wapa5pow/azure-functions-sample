@@ -64,9 +64,11 @@ py -m venv .venv
 
 1. Test the HTTP POST trigger with a payload using your favorite secure HTTP test tool. This example uses the `curl` tool with payload data from the [`testdata.json`](./testdata.json) project file:
 
-    ```shell
-    curl -i http://localhost:7071/api/httppost -H "Content-Type: text/json" -d @testdata.json
-    ```
+```shell
+curl -X POST http://localhost:7071/api/httppost \
+    -H "Content-Type: application/json" \
+    -d '{"name":"Developer","age":25}'
+```
 
 1. When you're done, press Ctrl+C in the terminal window to stop the `func.exe` host process.
 

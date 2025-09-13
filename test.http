@@ -1,0 +1,47 @@
+# HTTP GET - Default
+GET http://localhost:7071/api/httpget HTTP/1.1
+
+###
+
+# HTTP GET - With name parameter
+GET http://localhost:7071/api/httpget?name=Azure HTTP/1.1
+
+###
+
+# HTTP POST - Valid request
+POST http://localhost:7071/api/httppost HTTP/1.1
+content-type: application/json
+
+{
+    "name": "Awesome Developer",
+    "age": 25
+}
+
+###
+
+# HTTP POST - Missing age
+POST http://localhost:7071/api/httppost HTTP/1.1
+content-type: application/json
+
+{
+    "name": "Test User"
+}
+
+###
+
+# HTTP POST - Invalid JSON
+POST http://localhost:7071/api/httppost HTTP/1.1
+content-type: application/json
+
+invalid json data
+
+###
+
+# Synapse Pipeline Test
+POST http://localhost:7071/api/zuper_combine_us_ccx_files HTTP/1.1
+content-type: application/json
+
+{
+    "sunday_date": "2025-09-07",
+    "environment": "dev"
+}
